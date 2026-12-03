@@ -1,0 +1,34 @@
+name: CI
+
+# Runs on every push and pull request: type check, tests (including the tenant-isolation tests on a real
+# PostgreSQL schema), a production build, and a dependency vulnerability audit. No secrets or database needed.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests (unit + tenant isolation)
+        run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          # the build never connects; these only satisfy start-up checks
+          DATABASE_URL: postgresql://user:pass@localhost:5432/db?sslmode=verify-full
+          APP_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      - name: Dependency audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
